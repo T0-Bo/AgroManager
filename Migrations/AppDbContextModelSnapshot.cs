@@ -300,7 +300,8 @@ namespace AgroManager.Migrations
 
                     b.Property<string>("Documento")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<string>("Email")
                         .HasColumnType("TEXT");
@@ -314,6 +315,9 @@ namespace AgroManager.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Documento")
+                        .IsUnique();
 
                     b.ToTable("Proveedores");
                 });

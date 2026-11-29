@@ -124,5 +124,14 @@ public class AppDbContext : DbContext
             .WithMany(u => u.MovimientoInventarios)
             .HasForeignKey(mi => mi.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Proveedor -> configuración de documento único
+        modelBuilder.Entity<Proveedor>()
+            .Property(p => p.Documento)
+            .UseCollation("NOCASE");
+
+        modelBuilder.Entity<Proveedor>()
+            .HasIndex(p => p.Documento)
+            .IsUnique();
     }
 }

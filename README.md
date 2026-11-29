@@ -30,6 +30,9 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Gestión de categorías.
 - [x] Gestión de clientes.
 - [x] Gestión básica de pedidos.
+- [x] Gestión de proveedores (CRUD).
+- [x] Activación y desactivación lógica de proveedores.
+- [x] Validación de documentos únicos para proveedores, sin distinguir mayúsculas y minúsculas.
 - [x] Modelado inicial de entidades relacionadas con inventario.
 - [x] Definición de unidades de medida y tipos de movimientos de inventario.
 - [x] Validador de cantidades según la unidad de medida.
@@ -49,9 +52,10 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 
 ## Funcionalidades en desarrollo y planificadas
 
-- [ ] Registro de movimientos de inventario.
-- [ ] Gestión de lotes y pallets.
-- [ ] Recepción de mercadería de proveedores.
+- [ ] Completar y verificar el flujo de recepción de mercadería de proveedores.
+- [ ] Listado y consulta de entregas programadas.
+- [ ] Registro y consulta de movimientos de inventario.
+- [ ] Gestión y consulta de lotes y pallets.
 - [ ] Control de existencias y disponibilidad de productos.
 - [ ] Seguimiento del estado de los pedidos.
 - [ ] Validación de reglas de negocio.
@@ -117,6 +121,23 @@ Todos estos endpoints requieren autenticación y el rol `Admin`.
 | GET | `/api/users` | Listar usuarios |
 | GET | `/api/users/{id}` | Consultar usuario |
 | PATCH | `/api/users/{id}/deactivate` | Desactivar empleado |
+
+### Endpoints de proveedores
+
+Todos los endpoints requieren autenticación. Las operaciones de creación, modificación, activación y desactivación requieren el rol `Admin`.
+
+| Método | Endpoint | Descripción | Permiso |
+|---|---|---|---|
+| POST | `/api/proveedores` | Crear proveedor | Admin |
+| GET | `/api/proveedores` | Listar proveedores | Autenticado |
+| GET | `/api/proveedores/{id}` | Consultar proveedor | Autenticado |
+| PUT | `/api/proveedores/{id}` | Actualizar proveedor | Admin |
+| PATCH | `/api/proveedores/{id}/activar` | Activar proveedor | Admin |
+| PATCH | `/api/proveedores/{id}/desactivar` | Desactivar proveedor | Admin |
+
+Los proveedores utilizan una desactivación lógica mediante la propiedad `Activo`, conservando sus registros y relaciones históricas.
+
+El documento de cada proveedor debe ser único. La comparación no distingue mayúsculas y minúsculas y la restricción también está garantizada mediante un índice único en la base de datos.
 
 Para acceder a endpoints protegidos se debe enviar el token recibido durante el inicio de sesión mediante el encabezado:
 
