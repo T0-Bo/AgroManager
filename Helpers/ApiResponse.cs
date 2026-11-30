@@ -26,6 +26,11 @@ namespace AgroManager.Helpers
         public static IActionResult BadRequest(string message = "Solicitud inválida")
             => ErrorInternal(message, 400);
 
+        // 401 - Unauthorized
+        public static IActionResult Unauthorized(
+            string message = "No autorizado")
+            => ErrorInternal(message, 401);
+
         // 404 - Not Found
         public static IActionResult NotFound(string message = "Recurso no encontrado")
             => ErrorInternal(message, 404);
@@ -68,11 +73,6 @@ namespace AgroManager.Helpers
             };
 
             return new JsonResult(envelope) { StatusCode = code };
-        }
-
-        internal static IActionResult Ok()
-        {
-            throw new NotImplementedException();
         }
     }
 }   

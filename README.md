@@ -36,6 +36,13 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Modelado inicial de entidades relacionadas con inventario.
 - [x] Definición de unidades de medida y tipos de movimientos de inventario.
 - [x] Validador de cantidades según la unidad de medida.
+- [x] Programación de entregas de proveedores.
+- [x] Listado y consulta de entregas programadas.
+- [x] Registro de recepciones parciales y completas.
+- [x] Generación automática de lotes/pallets al recibir mercadería.
+- [x] Registro automático de movimientos de inventario asociados a las recepciones.
+- [x] Actualización de las cantidades recibidas y pendientes de cada entrega.
+- [x] Validación del estado del proveedor antes de programar entregas y registrar recepciones.
 
 ### Autenticación y usuarios
 
@@ -52,14 +59,12 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 
 ## Funcionalidades en desarrollo y planificadas
 
-- [ ] Completar y verificar el flujo de recepción de mercadería de proveedores.
-- [ ] Listado y consulta de entregas programadas.
-- [ ] Registro y consulta de movimientos de inventario.
+- [ ] Registro y consulta independiente de movimientos de inventario.
 - [ ] Gestión y consulta de lotes y pallets.
 - [ ] Control de existencias y disponibilidad de productos.
 - [ ] Seguimiento del estado de los pedidos.
-- [ ] Validación de reglas de negocio.
-- [ ] Transacciones y consistencia de las operaciones de inventario.
+- [ ] Validación y ampliación de reglas de negocio.
+- [ ] Análisis de concurrencia y consistencia de las operaciones de inventario.
 - [ ] Trazabilidad de operaciones realizadas por usuarios.
 - [ ] Pruebas automatizadas.
 - [ ] Procesamiento de tareas en segundo plano.
@@ -138,6 +143,26 @@ Todos los endpoints requieren autenticación. Las operaciones de creación, modi
 Los proveedores utilizan una desactivación lógica mediante la propiedad `Activo`, conservando sus registros y relaciones históricas.
 
 El documento de cada proveedor debe ser único. La comparación no distingue mayúsculas y minúsculas y la restricción también está garantizada mediante un índice único en la base de datos.
+
+### Endpoints de entregas programadas
+
+Todos los endpoints requieren autenticación mediante JWT. Actualmente, las operaciones están disponibles para usuarios autenticados, independientemente de su rol.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | `/api/entregasprogramadas` | Programar una entrega |
+| GET | `/api/entregasprogramadas` | Listar entregas programadas |
+| GET | `/api/entregasprogramadas/{id}` | Consultar una entrega |
+| POST | `/api/entregasprogramadas/{id}/recepciones` | Registrar una recepción de mercadería |
+
+Las recepciones pueden realizarse de forma parcial o completa. Cada recepción genera automáticamente un lote/pallet y un movimiento de inventario asociado.
+
+El sistema actualiza las cantidades recibidas y pendientes de la entrega, modificando su estado según corresponda:
+
+- `Programada`: todavía no se recibió mercadería.
+- `ParcialmenteRecibida`: se recibió una parte de la cantidad esperada.
+- `Recibida`: se completó la recepción.
+- `Cancelada`: entrega cancelada.
 
 Para acceder a endpoints protegidos se debe enviar el token recibido durante el inicio de sesión mediante el encabezado:
 
