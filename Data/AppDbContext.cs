@@ -133,5 +133,9 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Proveedor>()
             .HasIndex(p => p.Documento)
             .IsUnique();
+
+        modelBuilder.Entity<Product>()
+            .Property(p => p.IsActive)
+            .HasDefaultValue(true);
     }
 }

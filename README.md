@@ -26,7 +26,9 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 
 ### Gestión comercial
 
-- [x] Gestión básica de productos (CRUD).
+- [x] Gestión de productos.
+- [x] Activación y desactivación lógica de productos.
+- [x] Separación de lógica de negocio de productos mediante ProductService.
 - [x] Gestión de categorías.
 - [x] Gestión de clientes.
 - [x] Gestión básica de pedidos.
@@ -126,6 +128,25 @@ Todos estos endpoints requieren autenticación y el rol `Admin`.
 | GET | `/api/users` | Listar usuarios |
 | GET | `/api/users/{id}` | Consultar usuario |
 | PATCH | `/api/users/{id}/deactivate` | Desactivar empleado |
+
+### Endpoints de productos
+
+Todos los endpoints requieren autenticación mediante JWT. Las operaciones de activación y desactivación requieren el rol `Admin`.
+
+| Método | Endpoint | Descripción | Permiso |
+|---|---|---|---|
+| POST | `/api/products` | Crear producto | Autenticado |
+| GET | `/api/products` | Listar productos activos | Autenticado |
+| GET | `/api/products/{id}` | Consultar producto por ID | Autenticado |
+| PUT | `/api/products/{id}` | Actualizar producto | Autenticado |
+| PATCH | `/api/products/{id}/activar` | Activar producto | Admin |
+| PATCH | `/api/products/{id}/desactivar` | Desactivar producto | Admin |
+
+Los productos utilizan una desactivación lógica mediante la propiedad `IsActive`, conservando sus registros y relaciones históricas.
+
+El listado general devuelve únicamente productos activos, mientras que la consulta individual permite recuperar también productos desactivados.
+
+La eliminación física de productos no está disponible.
 
 ### Endpoints de proveedores
 

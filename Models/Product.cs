@@ -12,7 +12,7 @@ public class Product
     public Category Category { get; set; } = null!;
     public  int?  MarcaId { get; set; }
     public Marca? Marca { get; set; }
-
+    public bool IsActive { get; set; } = true;
     public ICollection<LotePallet> LotePallets { get; set; } = new List<LotePallet>();
     public ICollection<PedidoDetalle> PedidoDetalles {get; set;} = new List<PedidoDetalle>();
     public ICollection<MovimientoInventario> MovimientoInventarios {get; set;} = new List<MovimientoInventario>();

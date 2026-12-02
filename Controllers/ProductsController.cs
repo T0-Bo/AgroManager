@@ -1,142 +1,132 @@
+
 using AgroManager.DTOs;
 using Microsoft.AspNetCore.Mvc;
-using AgroManager.Models;
-using AgroManager.Data;
-using Microsoft.EntityFrameworkCore;
 using AgroManager.Helpers;
 using Microsoft.AspNetCore.Authorization;
+using AgroManager.Services;
+using AgroManager.Enums;
 
 namespace AgroManager.Controllers;
+
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class ProductsController(AppDbContext db) : ControllerBase
+public class ProductsController(ProductService productService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> ListProducts()
     {
-        var products = await db.Products
-            .Select(p => new ProductoResponse(p)
-            {
-                MarcaName = p.Marca != null ? p.Marca.Name : null,
-                CategoryName = p.Category != null ? p.Category.Name : null,
-                Stock = p.LotePallets.Sum(lp => lp.CantidadActual)
-            })
-            .AsNoTracking()
-            .ToListAsync();
+        var products = await productService.ObtenerProductosAsync();
+
         return Ok(products);
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetProductID(int id)
     {
-        var product = await db.Products
-            .Where(p => p.Id == id)
-            .Select(p => new ProductoResponse(p)
-            {
-                MarcaName = p.Marca != null ? p.Marca.Name : null,
-                CategoryName = p.Category != null ? p.Category.Name : null,
-                Stock = p.LotePallets.Sum(lp => lp.CantidadActual)
-            })
-            .FirstOrDefaultAsync();
+        var product = await productService.ObtenerProductoPorIdAsync(id);
 
-        return product is null ? ApiResponse.NotFound("El producto no existe") : Ok(product);
+        return product is null
+            ? ApiResponse.NotFound("El producto no existe")
+            : Ok(product);
     }
 
     [HttpPost]
-
-    public async Task<IActionResult> CreateProduct([FromBody] ProductRequest request)
+    public async Task<IActionResult> CreateProduct(
+        [FromBody] ProductRequest request)
     {
+        var result = await productService.CrearProductoAsync(request);
 
-        bool existeCategories = await db.Categories
-            .AnyAsync(c => c.Id == request.CategoryId);
-
-        if (!existeCategories)
+        if (!result.Success)
         {
-            return ApiResponse.BadRequest("La categoría no existe");
-        }
-        if (request.MarcaId.HasValue)
-        {
-            bool existeMarcas = await db.Marcas
-            .AnyAsync(m => m.Id == request.MarcaId);
-        
-            if (!existeMarcas)
+            return result.ErrorType switch
             {
-                return ApiResponse.BadRequest("La Marca no existe");
-            }
+                ServiceErrorType.NotFound =>
+                    ApiResponse.NotFound(result.ErrorMessage!),
+
+                _ => ApiResponse.ServerError("Error al crear el producto.")
+            };
         }
 
-
-
-        var product = new Product
-        {
-            Name = request.Name!,
-            Description = request.Description,
-            Price = request.Price!.Value,
-            Unit = request.Unit!.Value,
-            CategoryId = request.CategoryId!.Value,
-            MarcaId = request.MarcaId
-        };
-
-        db.Products.Add(product);
-        await db.SaveChangesAsync();
-
-         return ApiResponse.Created(new ProductoResponse(product), "Producto creado", $"/api/products/{product.Id}");
+        return ApiResponse.Created(
+            new { Id = result.ProductoId },
+            "Producto creado",
+            $"/api/products/{result.ProductoId}");
     }
 
     [HttpPut("{id}")]
-
-    public async Task<IActionResult> ActualizarProduct([FromBody] ProductRequest request, int id)
+    public async Task<IActionResult> ActualizarProduct(
+        [FromBody] ProductRequest request,
+        int id)
     {
-        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id);
-        if (product is null)
-        {
-            return ApiResponse.NotFound("El producto no existe");
-        }
+        var result = await productService.ActualizarProductoAsync(id, request);
 
-        bool existeCategories = await db.Categories
-            .AnyAsync(c => c.Id == request.CategoryId);
-
-        if (!existeCategories)
+        if (!result.Success)
         {
-            return ApiResponse.BadRequest("La categoría no existe");
-        }
-        if (request.MarcaId.HasValue)
-        {
-            bool existeMarcas = await db.Marcas
-            .AnyAsync(m => m.Id == request.MarcaId);
-        
-            if (!existeMarcas)
+            return result.ErrorType switch
             {
-                return ApiResponse.BadRequest("La Marca no existe");
-            }
+                ServiceErrorType.NotFound =>
+                    ApiResponse.NotFound(result.ErrorMessage!),
+
+                ServiceErrorType.Conflict =>
+                    ApiResponse.Conflict(result.ErrorMessage!),
+
+                _ => ApiResponse.ServerError("Error al actualizar el producto.")
+            };
         }
 
-        product.Name = request.Name!;
-        product.Description = request.Description;
-        product.Price = request.Price!.Value;
-        product.Unit = request.Unit!.Value;
-        product.CategoryId = request.CategoryId!.Value;
-        product.MarcaId = request.MarcaId;
-
-        await db.SaveChangesAsync();
-
-        return ApiResponse.Ok(new ProductoResponse(product),"Producto actualizado");
+        return ApiResponse.Ok(
+            new { Id = result.ProductoId },
+            "Producto actualizado");
     }
 
-    [HttpDelete("{id}")]
+    [HttpPatch("{id}/desactivar")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> EliminarProduct( int id)
+    public async Task<IActionResult> DesactivarProducto(int id)
     {
-        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == id);
-        if (product is null)
-        {
-            return  ApiResponse.NotFound("El producto no existe");
-        }
-        db.Products.Remove(product);
-        
-        await db.SaveChangesAsync();
+        var result = await productService.DesactivarProductoAsync(id);
 
-        return NoContent();
+        if (!result.Success)
+        {
+            return result.ErrorType switch
+            {
+                ServiceErrorType.NotFound =>
+                    ApiResponse.NotFound(result.ErrorMessage!),
+
+                ServiceErrorType.Conflict =>
+                    ApiResponse.Conflict(result.ErrorMessage!),
+
+                _ => ApiResponse.ServerError("Error al desactivar el producto.")
+            };
+        }
+
+        return ApiResponse.Ok(
+            new { Id = id },
+            "Producto desactivado");
+    }
+
+    [HttpPatch("{id}/activar")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ActivarProducto(int id)
+    {
+        var result = await productService.ActivarProductoAsync(id);
+
+        if (!result.Success)
+        {
+            return result.ErrorType switch
+            {
+                ServiceErrorType.NotFound =>
+                    ApiResponse.NotFound(result.ErrorMessage!),
+
+                ServiceErrorType.Conflict =>
+                    ApiResponse.Conflict(result.ErrorMessage!),
+
+                _ => ApiResponse.ServerError("Error al activar el producto.")
+            };
+        }
+
+        return ApiResponse.Ok(
+            new { Id = id },
+            "Producto activado");
     }
 }

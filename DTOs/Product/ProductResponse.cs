@@ -13,6 +13,7 @@ public class ProductoResponse
     public string? CategoryName { get; set; }
     public int? MarcaId { get; set; }
     public string? MarcaName { get; set; }  // ← solo un string, no la entidad
+    public bool IsActive {get; set;}
 
     public ProductoResponse(Product product)
     {
@@ -22,6 +23,7 @@ public class ProductoResponse
         Unit = product.Unit;
         CategoryId = product.CategoryId;
         MarcaId = product.MarcaId;
+        IsActive = product.IsActive;
         // MarcaNombre se setea desde la query, no acá
     }
 }   
