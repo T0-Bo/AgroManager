@@ -15,10 +15,11 @@ public class ClientesController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> ListClientes()
     {
-        var clientes  = await db.Clientes
-        .Select(c => new ClienteResponse(c))
-        .AsNoTracking()
-        .ToListAsync();
+        var clientes = await db.Clientes
+            .Where(c => c.Activo)
+            .Select(c => new ClienteResponse(c))
+            .AsNoTracking()
+            .ToListAsync();
 
         return Ok(clientes);
     }
@@ -46,7 +47,7 @@ public class ClientesController(AppDbContext db) : ControllerBase
             Telefono = request.Telefono,
             Email = request.Email,
             Direccion = request.Direccion,
-            Activo = request.Activo
+            Activo = true
 
 
         };
@@ -74,26 +75,60 @@ public class ClientesController(AppDbContext db) : ControllerBase
             cliente.Telefono = request.Telefono;
             cliente.Email = request.Email;
             cliente.Direccion = request.Direccion;
-            cliente.Activo = request.Activo;
 
         await db.SaveChangesAsync();
 
         return ApiResponse.Ok(new ClienteResponse(cliente),"cliente actualizado");
     }
 
-    [HttpDelete("{id}")]
+    [HttpPatch("{id}/desactivar")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> EliminarCliente( int id)
+    public async Task<IActionResult> DesactivarCliente(int id)
     {
-        var cliente = await db.Clientes.FirstOrDefaultAsync(c => c.Id == id);
+        var cliente = await db.Clientes.FindAsync(id);
+
         if (cliente is null)
         {
-            return  ApiResponse.NotFound("El cliente no existe");
+            return ApiResponse.NotFound("El cliente no existe");
         }
-        db.Clientes.Remove(cliente);
-        
+
+        if (!cliente.Activo)
+        {
+            return ApiResponse.Conflict("El cliente ya está desactivado");
+        }
+
+        cliente.Activo = false;
+
         await db.SaveChangesAsync();
 
-        return NoContent();
+        return ApiResponse.Ok(
+            new ClienteResponse(cliente),
+            "Cliente desactivado correctamente"
+        );
+    }
+    [HttpPatch("{id}/activar")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ActivarCliente(int id)
+    {
+        var cliente = await db.Clientes.FindAsync(id);
+
+        if (cliente is null)
+        {
+            return ApiResponse.NotFound("El cliente no existe");
+        }
+
+        if (cliente.Activo)
+        {
+            return ApiResponse.Conflict("El cliente ya está activo");
+        }
+
+        cliente.Activo = true;
+
+        await db.SaveChangesAsync();
+
+        return ApiResponse.Ok(
+            new ClienteResponse(cliente),
+            "Cliente activado correctamente"
+        );
     }
 }

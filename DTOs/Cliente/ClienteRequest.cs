@@ -29,6 +29,4 @@ public class ClienteRequest
     [Display(Name = "Dirección")]
     public required string Direccion { get; set; }
 
-    [Display(Name = "Activo")]
-    public bool Activo { get; set; }
 }

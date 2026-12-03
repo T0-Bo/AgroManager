@@ -31,6 +31,8 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Separación de lógica de negocio de productos mediante ProductService.
 - [x] Gestión de categorías.
 - [x] Gestión de clientes.
+- [x] Activación y desactivación lógica de clientes.
+- [x] Validación de clientes activos al crear pedidos.
 - [x] Gestión básica de pedidos.
 - [x] Gestión de proveedores (CRUD).
 - [x] Activación y desactivación lógica de proveedores.
@@ -42,6 +44,8 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Listado y consulta de entregas programadas.
 - [x] Registro de recepciones parciales y completas.
 - [x] Generación automática de lotes/pallets al recibir mercadería.
+- [x] Consulta de lotes y pallets.
+- [x] Consulta de lotes asociados a un producto.
 - [x] Registro automático de movimientos de inventario asociados a las recepciones.
 - [x] Actualización de las cantidades recibidas y pendientes de cada entrega.
 - [x] Validación del estado del proveedor antes de programar entregas y registrar recepciones.
@@ -62,7 +66,6 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 ## Funcionalidades en desarrollo y planificadas
 
 - [ ] Registro y consulta independiente de movimientos de inventario.
-- [ ] Gestión y consulta de lotes y pallets.
 - [ ] Control de existencias y disponibilidad de productos.
 - [ ] Seguimiento del estado de los pedidos.
 - [ ] Validación y ampliación de reglas de negocio.
@@ -148,6 +151,25 @@ El listado general devuelve únicamente productos activos, mientras que la consu
 
 La eliminación física de productos no está disponible.
 
+### Endpoints de clientes
+
+Todos los endpoints requieren autenticación mediante JWT. Las operaciones de activación y desactivación requieren el rol `Admin`.
+
+| Método | Endpoint | Descripción | Permiso |
+|---|---|---|---|
+| POST | `/api/clientes` | Crear cliente | Autenticado |
+| GET | `/api/clientes` | Listar clientes activos | Autenticado |
+| GET | `/api/clientes/{id}` | Consultar cliente por ID | Autenticado |
+| PUT | `/api/clientes/{id}` | Actualizar cliente | Autenticado |
+| PATCH | `/api/clientes/{id}/activar` | Activar cliente | Admin |
+| PATCH | `/api/clientes/{id}/desactivar` | Desactivar cliente | Admin |
+
+Los clientes utilizan una desactivación lógica mediante la propiedad `Activo`, conservando sus registros y relaciones históricas.
+
+El listado general devuelve únicamente clientes activos, mientras que la consulta individual permite recuperar también clientes desactivados.
+
+No se permite crear pedidos para clientes desactivados. La eliminación física de clientes no está disponible.
+
 ### Endpoints de proveedores
 
 Todos los endpoints requieren autenticación. Las operaciones de creación, modificación, activación y desactivación requieren el rol `Admin`.
@@ -184,6 +206,22 @@ El sistema actualiza las cantidades recibidas y pendientes de la entrega, modifi
 - `ParcialmenteRecibida`: se recibió una parte de la cantidad esperada.
 - `Recibida`: se completó la recepción.
 - `Cancelada`: entrega cancelada.
+
+### Endpoints de lotes
+
+Todos los endpoints requieren autenticación mediante JWT.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/lotes` | Listar todos los lotes |
+| GET | `/api/lotes/{id}` | Consultar lote por ID |
+| GET | `/api/lotes/producto/{productoId}` | Listar lotes de un producto |
+
+Los lotes se generan automáticamente durante el registro de recepciones de mercadería.
+
+La cantidad inicial representa la cantidad recibida originalmente, mientras que la cantidad actual refleja las existencias disponibles en cada lote.
+
+La propiedad `Agotado` se calcula a partir de la cantidad actual del lote.
 
 Para acceder a endpoints protegidos se debe enviar el token recibido durante el inicio de sesión mediante el encabezado:
 

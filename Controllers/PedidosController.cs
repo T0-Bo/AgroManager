@@ -57,10 +57,17 @@ public class PedidosController(AppDbContext db) : ControllerBase
     {
         
 
-        var clienteExists = await db.Clientes.AnyAsync(c => c.Id == request.ClienteId);
-        if (!clienteExists)
+        var cliente = await db.Clientes
+            .FirstOrDefaultAsync(c => c.Id == request.ClienteId);
+
+        if (cliente is null)
         {
             return ApiResponse.BadRequest("El cliente no existe");
+        }
+
+        if (!cliente.Activo)
+        {
+            return ApiResponse.Conflict("No se pueden crear pedidos para clientes desactivados.");
         }
         
         var productIds = request.Detalles
