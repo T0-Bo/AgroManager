@@ -80,6 +80,10 @@ public class PedidosController(AppDbContext db) : ControllerBase
         {
             return ApiResponse.BadRequest("No se permiten productos repetidos en el pedido.");
         }
+        if (productos.Any(p => !p.IsActive))
+        {
+            return ApiResponse.Conflict("No se pueden agregar productos desactivados a un pedido.");
+        }
 
         var productosPorId = productos.ToDictionary(p => p.Id);
 

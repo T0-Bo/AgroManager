@@ -32,7 +32,13 @@ public class EntregaProgramadaService
                 ServiceErrorType.NotFound
             );
         }
-
+        if (!producto.IsActive)
+        {
+            return CrearEntregaProgramadaResult.Fail(
+                "No se puede programar una entrega para un producto desactivado.",
+                ServiceErrorType.Conflict
+            );
+        }
         var proveedor = await _context.Proveedores
             .FirstOrDefaultAsync(p => p.Id == request.ProveedorId);
 
