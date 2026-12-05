@@ -128,4 +128,28 @@ public class EntregasProgramadasController : ControllerBase
             "Recepción registrada correctamente."
         );
     }
+    [HttpPatch("{id:int}/cancelar")]
+    public async Task<IActionResult> CancelarEntregaProgramada(int id)
+    {
+        var result = await _entregaService.CancelarEntregaProgramadaAsync(id);
+
+        if (!result.Success)
+        {
+            return result.ErrorType switch
+            {
+                ServiceErrorType.NotFound =>
+                    ApiResponse.NotFound(result.ErrorMessage!),
+
+                ServiceErrorType.Conflict =>
+                    ApiResponse.Conflict(result.ErrorMessage!),
+
+                _ => ApiResponse.ServerError()
+            };
+        }
+
+        return ApiResponse.Ok(
+            new { },
+            "Entrega programada cancelada correctamente."
+        );
+    }
 }

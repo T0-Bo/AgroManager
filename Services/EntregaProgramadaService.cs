@@ -113,6 +113,11 @@ public class EntregaProgramadaService
         return entrega.Estado == EstadoEntregaProgramada.Programada ||
             entrega.Estado == EstadoEntregaProgramada.ParcialmenteRecibida;
     }
+    public bool PuedeCancelarEntrega(EntregaProgramada entrega)
+    {
+        return entrega.Estado == EstadoEntregaProgramada.Programada ||
+            entrega.Estado == EstadoEntregaProgramada.ParcialmenteRecibida;
+    }
 
     public decimal CalcularCantidadPendiente(EntregaProgramada entrega)
     {
@@ -150,7 +155,7 @@ public class EntregaProgramadaService
                 ServiceErrorType.Conflict
             );
         }
-        if (!PuedeRecibirMercaderia(entrega))
+        if (!PuedeCancelarEntrega(entrega))
         {
             return RecepcionResult.Fail(
                 "La entrega no permite registrar nuevas recepciones.",
@@ -222,6 +227,37 @@ public class EntregaProgramadaService
             entrega.Estado
         );
     }
+
+
+    public async Task<EntregaProgramadaEstadoResult>
+        CancelarEntregaProgramadaAsync(int entregaId)
+    {
+        var entrega = await _context.EntregasProgramadas
+            .FirstOrDefaultAsync(e => e.Id == entregaId);
+
+        if (entrega is null)
+        {
+            return EntregaProgramadaEstadoResult.Fail(
+                "La entrega programada no existe.",
+                ServiceErrorType.NotFound
+            );
+        }
+
+        if (!PuedeCancelarEntrega(entrega))
+        {
+            return EntregaProgramadaEstadoResult.Fail(
+                "La entrega no puede cancelarse porque su estado actual no lo permite.",
+                ServiceErrorType.Conflict
+            );
+        }
+
+        entrega.Estado = EstadoEntregaProgramada.Cancelada;
+
+        await _context.SaveChangesAsync();
+
+        return EntregaProgramadaEstadoResult.Ok();
+    }
+
 
     public async Task<List<EntregaProgramadaResponse>>
     ObtenerEntregasProgramadasAsync()

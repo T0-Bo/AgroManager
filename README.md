@@ -48,6 +48,9 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Consulta de lotes asociados a un producto.
 - [x] Registro automático de movimientos de inventario asociados a las recepciones.
 - [x] Actualización de las cantidades recibidas y pendientes de cada entrega.
+- [x] Cancelación de entregas programadas y parcialmente recibidas.
+- [x] Conservación de lotes y movimientos de inventario al cancelar entregas parcialmente recibidas.
+- [x] Validación de estados para impedir nuevas recepciones en entregas canceladas.
 - [x] Validación del estado del proveedor antes de programar entregas y registrar recepciones.
 
 ### Autenticación y usuarios
@@ -197,8 +200,11 @@ Todos los endpoints requieren autenticación mediante JWT. Actualmente, las oper
 | GET | `/api/entregasprogramadas` | Listar entregas programadas |
 | GET | `/api/entregasprogramadas/{id}` | Consultar una entrega |
 | POST | `/api/entregasprogramadas/{id}/recepciones` | Registrar una recepción de mercadería |
+| PATCH | `/api/entregasprogramadas/{id}/cancelar` | Cancelar una entrega programada |
 
 Las recepciones pueden realizarse de forma parcial o completa. Cada recepción genera automáticamente un lote/pallet y un movimiento de inventario asociado.
+
+Las entregas pueden cancelarse mientras se encuentren en estado `Programada` o `ParcialmenteRecibida`. Si una entrega parcialmente recibida se cancela, las cantidades ya recibidas, sus lotes y movimientos de inventario se conservan. No se permiten nuevas recepciones después de la cancelación.
 
 El sistema actualiza las cantidades recibidas y pendientes de la entrega, modificando su estado según corresponda:
 
