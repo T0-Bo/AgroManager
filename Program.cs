@@ -80,6 +80,7 @@ builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<EntregaProgramadaService>();
+builder.Services.AddScoped<PedidoDespachoService>();
 builder.Services.AddScoped<ProveedorService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

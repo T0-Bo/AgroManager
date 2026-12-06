@@ -137,5 +137,13 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Product>()
             .Property(p => p.IsActive)
             .HasDefaultValue(true);
+
+        modelBuilder.Entity<LotePallet>()
+        .Property(l => l.CantidadActual)
+        .IsConcurrencyToken();
+
+        modelBuilder.Entity<PedidoDetalle>()
+        .Property(pd => pd.Version)
+        .IsConcurrencyToken();
     }
 }

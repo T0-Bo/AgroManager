@@ -155,7 +155,7 @@ public class EntregaProgramadaService
                 ServiceErrorType.Conflict
             );
         }
-        if (!PuedeCancelarEntrega(entrega))
+        if (!PuedeRecibirMercaderia(entrega))
         {
             return RecepcionResult.Fail(
                 "La entrega no permite registrar nuevas recepciones.",
@@ -243,7 +243,7 @@ public class EntregaProgramadaService
             );
         }
 
-        if (!PuedeCancelarEntrega(entrega))
+        if (!PuedeRecibirMercaderia(entrega))
         {
             return EntregaProgramadaEstadoResult.Fail(
                 "La entrega no puede cancelarse porque su estado actual no lo permite.",

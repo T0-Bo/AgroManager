@@ -108,6 +108,7 @@ namespace AgroManager.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("CantidadActual")
+                        .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("CantidadInicial")
@@ -241,6 +242,10 @@ namespace AgroManager.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

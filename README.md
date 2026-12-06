@@ -33,7 +33,15 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Gestión de clientes.
 - [x] Activación y desactivación lógica de clientes.
 - [x] Validación de clientes activos al crear pedidos.
-- [x] Gestión básica de pedidos.
+- [x] Gestión de pedidos.
+- [x] Confirmación de pedidos e inicio de su procesamiento.
+- [x] Registro de despachos parciales y completos.
+- [x] Descuento automático del stock mediante los lotes disponibles.
+- [x] Selección de lotes según criterio FEFO (First Expired, First Out).
+- [x] Registro de movimientos de inventario asociados a los despachos.
+- [x] Cálculo de cantidades despachadas y pendientes por detalle del pedido.
+- [x] Actualización automática del estado del pedido según el progreso del despacho.
+- [x] Control de concurrencia en las operaciones de despacho e inventario.
 - [x] Gestión de proveedores (CRUD).
 - [x] Activación y desactivación lógica de proveedores.
 - [x] Validación de documentos únicos para proveedores, sin distinguir mayúsculas y minúsculas.
@@ -69,10 +77,11 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 ## Funcionalidades en desarrollo y planificadas
 
 - [ ] Registro y consulta independiente de movimientos de inventario.
-- [ ] Control de existencias y disponibilidad de productos.
-- [ ] Seguimiento del estado de los pedidos.
+- [ ] Consulta independiente de movimientos de inventario.
+- [ ] Mejoras en el control de existencias y disponibilidad de productos.
+- [ ] Seguimiento del estado de los pedidos hasta su entrega al cliente.
+- [ ] Pruebas de concurrencia y validación de consistencia de las operaciones de inventario.
 - [ ] Validación y ampliación de reglas de negocio.
-- [ ] Análisis de concurrencia y consistencia de las operaciones de inventario.
 - [ ] Trazabilidad de operaciones realizadas por usuarios.
 - [ ] Pruebas automatizadas.
 - [ ] Procesamiento de tareas en segundo plano.
@@ -189,6 +198,35 @@ Todos los endpoints requieren autenticación. Las operaciones de creación, modi
 Los proveedores utilizan una desactivación lógica mediante la propiedad `Activo`, conservando sus registros y relaciones históricas.
 
 El documento de cada proveedor debe ser único. La comparación no distingue mayúsculas y minúsculas y la restricción también está garantizada mediante un índice único en la base de datos.
+
+### Endpoints de pedidos
+
+Todos los endpoints requieren autenticación mediante JWT.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/pedidos` | Listar pedidos |
+| GET | `/api/pedidos/{id}` | Consultar pedido por ID |
+| POST | `/api/pedidos` | Crear pedido |
+| PATCH | `/api/pedidos/{id}/confirmar` | Confirmar pedido |
+| PATCH | `/api/pedidos/{id}/iniciar-proceso` | Iniciar procesamiento del pedido |
+| POST | `/api/pedidos/{id}/despachos` | Registrar despacho parcial o completo |
+
+Los pedidos comienzan en estado `Pendiente` y deben confirmarse antes de iniciar su procesamiento.
+
+Los despachos pueden realizarse de forma parcial o completa. Cada despacho actualiza las cantidades disponibles de los lotes utilizados y genera movimientos de inventario de tipo `Venta`, vinculados al detalle del pedido y al usuario responsable.
+
+La selección de lotes utiliza el criterio FEFO, priorizando aquellos con fecha de vencimiento más próxima.
+
+El sistema calcula las cantidades despachadas y pendientes de cada detalle a partir de los movimientos de inventario registrados.
+
+Los estados del pedido se actualizan según el progreso:
+
+- `Pendiente`: pedido creado, todavía sin confirmar.
+- `Confirmado`: pedido confirmado.
+- `EnProceso`: pedido preparado para comenzar los despachos.
+- `ParcialmenteEnviado`: se despachó una parte del pedido.
+- `Enviado`: todos los productos fueron despachados.
 
 ### Endpoints de entregas programadas
 
