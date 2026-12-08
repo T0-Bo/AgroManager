@@ -55,6 +55,12 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Consulta de lotes y pallets.
 - [x] Consulta de lotes asociados a un producto.
 - [x] Registro automático de movimientos de inventario asociados a las recepciones.
+- [x] Consulta de movimientos de inventario.
+- [x] Filtrado de movimientos por producto, tipo y rango de fechas.
+- [x] Combinación de filtros en las consultas de movimientos.
+- [x] Paginación de resultados en el historial de movimientos.
+- [x] Consulta individual de movimientos por ID.
+- [x] Asociación de movimientos con productos, lotes/pallets y usuarios responsables.
 - [x] Actualización de las cantidades recibidas y pendientes de cada entrega.
 - [x] Cancelación de entregas programadas y parcialmente recibidas.
 - [x] Conservación de lotes y movimientos de inventario al cancelar entregas parcialmente recibidas.
@@ -75,9 +81,6 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Validación de nombres de usuario únicos, sin distinguir mayúsculas y minúsculas.
 
 ## Funcionalidades en desarrollo y planificadas
-
-- [ ] Registro y consulta independiente de movimientos de inventario.
-- [ ] Consulta independiente de movimientos de inventario.
 - [ ] Mejoras en el control de existencias y disponibilidad de productos.
 - [ ] Seguimiento del estado de los pedidos hasta su entrega al cliente.
 - [ ] Pruebas de concurrencia y validación de consistencia de las operaciones de inventario.
@@ -266,6 +269,44 @@ Los lotes se generan automáticamente durante el registro de recepciones de merc
 La cantidad inicial representa la cantidad recibida originalmente, mientras que la cantidad actual refleja las existencias disponibles en cada lote.
 
 La propiedad `Agotado` se calcula a partir de la cantidad actual del lote.
+
+### Endpoints de movimientos de inventario
+
+Todos los endpoints requieren autenticación mediante JWT.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/MovimientosInventario` | Listar movimientos de inventario |
+| GET | `/api/MovimientosInventario/{id}` | Consultar movimiento por ID |
+
+El listado permite aplicar filtros opcionales mediante parámetros de consulta:
+
+| Parámetro | Descripción |
+|---|---|
+| `productoId` | Filtrar por ID de producto |
+| `tipo` | Filtrar por tipo de movimiento |
+| `fechaDesde` | Establecer la fecha inicial del período |
+| `fechaHasta` | Establecer la fecha final del período |
+| `pagina` | Número de página solicitada |
+| `tamanioPagina` | Cantidad de registros por página |
+
+Los filtros pueden combinarse en una misma consulta. El rango de fechas incluye el día completo indicado en `fechaHasta`.
+
+La paginación devuelve los siguientes metadatos:
+
+- `Pagina`: página solicitada.
+- `TamanioPagina`: cantidad de registros por página.
+- `TotalRegistros`: cantidad total de movimientos que cumplen los filtros.
+- `TotalPaginas`: cantidad total de páginas disponibles.
+- `Movimientos`: movimientos correspondientes a la página solicitada.
+
+El tamaño de página predeterminado es de 10 registros y se limita a un máximo de 100.
+
+Los movimientos se ordenan por fecha descendente y, en caso de coincidencia, por ID descendente.
+
+Cada movimiento conserva su relación con el producto, lote/pallet y usuario responsable. También puede estar asociado a un detalle de pedido o a una entrega programada.
+
+Los movimientos se generan automáticamente durante las recepciones de mercadería y los despachos de pedidos. Este módulo permite consultar el historial sin modificar los registros de inventario.
 
 Para acceder a endpoints protegidos se debe enviar el token recibido durante el inicio de sesión mediante el encabezado:
 
