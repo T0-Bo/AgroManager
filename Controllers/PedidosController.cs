@@ -17,7 +17,8 @@ namespace AgroManager.Controllers;
 [Authorize]
 public class PedidosController(
     AppDbContext db,
-    PedidoDespachoService despachoService) : ControllerBase
+    PedidoDespachoService despachoService,
+    PedidoReservaService reservaService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> ListPedidos()
@@ -128,32 +129,55 @@ public class PedidosController(
 
         return ApiResponse.Created(new PedidoResponse(pedidoCreado), "Pedido creado", $"/api/pedidos/{pedido.Id}");
     }
+
     [HttpPatch("{id:int}/confirmar")]
     public async Task<IActionResult> ConfirmarPedido(int id)
     {
-        var pedido = await db.Pedidos.FindAsync(id);
+        // 1. Obtener el usuario autenticado.
+        string? userIdClaim = User.FindFirstValue(
+            ClaimTypes.NameIdentifier
+        );
 
-        if (pedido is null)
+        if (!int.TryParse(userIdClaim, out int userId))
         {
-            return ApiResponse.NotFound("El pedido no existe.");
-        }
-
-        if (pedido.Estado != EstadoPedido.Pendiente)
-        {
-            return ApiResponse.Conflict(
-                "Solamente se pueden confirmar pedidos pendientes."
+            return ApiResponse.Unauthorized(
+                "No se pudo identificar al usuario autenticado."
             );
         }
 
-        pedido.Estado = EstadoPedido.Confirmado;
+        // 2. Ejecutar la confirmación y reserva.
+        ReservarPedidoResult result =
+            await reservaService.ReservarPedidoAsync(id, userId);
 
-        await db.SaveChangesAsync();
+        // 3. Manejar posibles errores.
+        if (!result.Success)
+        {
+            return result.ErrorType switch
+            {
+                ServiceErrorType.NotFound =>
+                    ApiResponse.NotFound(result.ErrorMessage!),
 
+                ServiceErrorType.Conflict =>
+                    ApiResponse.Conflict(result.ErrorMessage!),
+
+                ServiceErrorType.Validation =>
+                    ApiResponse.BadRequest(result.ErrorMessage!),
+
+                _ => ApiResponse.ServerError()
+            };
+        }
+
+        // 4. Devolver el resultado de la reserva.
         return ApiResponse.Ok(
-            new { },
-            "Pedido confirmado correctamente."
+            new
+            {
+                result.CantidadReservada,
+                result.CantidadPendiente
+            },
+            "Pedido confirmado y stock reservado correctamente."
         );
     }
+
     [HttpPatch("{id:int}/iniciar-proceso")]
     public async Task<IActionResult> IniciarProcesoPedido(int id)
     {
@@ -172,14 +196,72 @@ public class PedidosController(
         }
 
         pedido.Estado = EstadoPedido.EnProceso;
+        pedido.Version++;
 
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ApiResponse.Conflict(
+                "El pedido fue modificado por otro usuario. Volvé a consultar su estado antes de intentar nuevamente."
+            );
+        }
 
         return ApiResponse.Ok(
             new { },
             "Pedido enviado a proceso correctamente."
         );
     }
+
+    [HttpPatch("{id:int}/cancelar")]
+    public async Task<IActionResult> CancelarPedido(int id)
+    {
+        // 1. Obtener el usuario autenticado.
+        string? userIdClaim = User.FindFirstValue(
+            ClaimTypes.NameIdentifier
+        );
+
+        if (!int.TryParse(userIdClaim, out int userId))
+        {
+            return ApiResponse.Unauthorized(
+                "No se pudo identificar al usuario autenticado."
+            );
+        }
+
+        // 2. Ejecutar la cancelación.
+        CancelarPedidoResult result =
+            await reservaService.CancelarPedidoAsync(id, userId);
+
+        // 3. Manejar posibles errores.
+        if (!result.Success)
+        {
+            return result.ErrorType switch
+            {
+                ServiceErrorType.NotFound =>
+                    ApiResponse.NotFound(result.ErrorMessage!),
+
+                ServiceErrorType.Conflict =>
+                    ApiResponse.Conflict(result.ErrorMessage!),
+
+                ServiceErrorType.Validation =>
+                    ApiResponse.BadRequest(result.ErrorMessage!),
+
+                _ => ApiResponse.ServerError()
+            };
+        }
+
+        // 4. Devolver la cantidad liberada.
+        return ApiResponse.Ok(
+            new
+            {
+                result.CantidadLiberada
+            },
+            "Pedido cancelado y reservas pendientes liberadas correctamente."
+        );
+    }
+
     [HttpPost("{id:int}/despachos")]
     public async Task<IActionResult> RegistrarDespacho(
         int id,

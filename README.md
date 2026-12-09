@@ -36,12 +36,18 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Gestión de pedidos.
 - [x] Confirmación de pedidos e inicio de su procesamiento.
 - [x] Registro de despachos parciales y completos.
+- [x] Reserva de stock al confirmar pedidos.
+- [x] Distribución de reservas entre múltiples lotes/pallets.
+- [x] Selección de lotes mediante criterio FEFO para reservar existencias.
+- [x] Liberación automática de reservas pendientes al cancelar pedidos.
+- [x] Conservación de las cantidades ya despachadas al cancelar pedidos.
+- [x] Registro de movimientos de auditoría para reservas, despachos y liberaciones.
+- [x] Control de concurrencia optimista en pedidos, detalles y lotes/pallets.
+- [x] Uso de transacciones para garantizar la consistencia de las operaciones de reserva, despacho y cancelación.
 - [x] Descuento automático del stock mediante los lotes disponibles.
-- [x] Selección de lotes según criterio FEFO (First Expired, First Out).
 - [x] Registro de movimientos de inventario asociados a los despachos.
 - [x] Cálculo de cantidades despachadas y pendientes por detalle del pedido.
 - [x] Actualización automática del estado del pedido según el progreso del despacho.
-- [x] Control de concurrencia en las operaciones de despacho e inventario.
 - [x] Gestión de proveedores (CRUD).
 - [x] Activación y desactivación lógica de proveedores.
 - [x] Validación de documentos únicos para proveedores, sin distinguir mayúsculas y minúsculas.
@@ -81,9 +87,9 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Validación de nombres de usuario únicos, sin distinguir mayúsculas y minúsculas.
 
 ## Funcionalidades en desarrollo y planificadas
-- [ ] Mejoras en el control de existencias y disponibilidad de productos.
-- [ ] Seguimiento del estado de los pedidos hasta su entrega al cliente.
-- [ ] Pruebas de concurrencia y validación de consistencia de las operaciones de inventario.
+- [ ] Asignación automática de nuevo stock disponible a pedidos pendientes de completar sus reservas.
+- [ ] Seguimiento del estado de los pedidos hasta su entrega efectiva al cliente.
+- [ ] Pruebas automatizadas de concurrencia y validación de consistencia de las operaciones de inventario.
 - [ ] Validación y ampliación de reglas de negocio.
 - [ ] Trazabilidad de operaciones realizadas por usuarios.
 - [ ] Pruebas automatizadas.
@@ -214,22 +220,28 @@ Todos los endpoints requieren autenticación mediante JWT.
 | PATCH | `/api/pedidos/{id}/confirmar` | Confirmar pedido |
 | PATCH | `/api/pedidos/{id}/iniciar-proceso` | Iniciar procesamiento del pedido |
 | POST | `/api/pedidos/{id}/despachos` | Registrar despacho parcial o completo |
+| PATCH | `/api/pedidos/{id}/cancelar` | Cancelar pedido y liberar reservas pendientes |
 
 Los pedidos comienzan en estado `Pendiente` y deben confirmarse antes de iniciar su procesamiento.
 
-Los despachos pueden realizarse de forma parcial o completa. Cada despacho actualiza las cantidades disponibles de los lotes utilizados y genera movimientos de inventario de tipo `Venta`, vinculados al detalle del pedido y al usuario responsable.
+Al confirmar un pedido, el sistema reserva automáticamente el stock disponible, distribuyendo las cantidades entre los lotes existentes mediante el criterio FEFO. Si no existe stock suficiente, se reserva la cantidad disponible y el pedido conserva una cantidad pendiente de reserva.
 
-La selección de lotes utiliza el criterio FEFO, priorizando aquellos con fecha de vencimiento más próxima.
+Los despachos consumen las reservas correspondientes y descuentan el stock físico de los lotes utilizados. Pueden realizarse de forma parcial o completa. Cada despacho genera movimientos de inventario de tipo `Venta` y movimientos de auditoría asociados a las reservas.
 
-El sistema calcula las cantidades despachadas y pendientes de cada detalle a partir de los movimientos de inventario registrados.
+Los pedidos pueden cancelarse mientras se encuentren en estado `Pendiente`, `Confirmado`, `EnProceso` o `ParcialmenteEnviado`. Al cancelarlos, el sistema libera las reservas pendientes, conservando las cantidades que ya fueron despachadas.
+
+La cantidad pendiente de cada reserva se calcula descontando de la cantidad reservada las cantidades despachadas y liberadas.
+
+El sistema utiliza control de concurrencia optimista para detectar modificaciones simultáneas sobre pedidos, detalles y lotes/pallets. Las operaciones transaccionales revierten sus cambios cuando se detecta un conflicto de concurrencia.
 
 Los estados del pedido se actualizan según el progreso:
 
 - `Pendiente`: pedido creado, todavía sin confirmar.
-- `Confirmado`: pedido confirmado.
+- `Confirmado`: pedido confirmado y stock disponible reservado.
 - `EnProceso`: pedido preparado para comenzar los despachos.
 - `ParcialmenteEnviado`: se despachó una parte del pedido.
 - `Enviado`: todos los productos fueron despachados.
+- `Cancelado`: pedido cancelado y reservas pendientes liberadas.
 
 ### Endpoints de entregas programadas
 
@@ -290,7 +302,7 @@ El listado permite aplicar filtros opcionales mediante parámetros de consulta:
 | `pagina` | Número de página solicitada |
 | `tamanioPagina` | Cantidad de registros por página |
 
-Los filtros pueden combinarse en una misma consulta. El rango de fechas incluye el día completo indicado en `fechaHasta`.
+Los filtros pueden combinarse en una misma consulta. `fechaDesde` establece el inicio del período y `fechaHasta` incluye el día completo indicado, independientemente de la hora de sus movimientos.
 
 La paginación devuelve los siguientes metadatos:
 
@@ -306,7 +318,30 @@ Los movimientos se ordenan por fecha descendente y, en caso de coincidencia, por
 
 Cada movimiento conserva su relación con el producto, lote/pallet y usuario responsable. También puede estar asociado a un detalle de pedido o a una entrega programada.
 
-Los movimientos se generan automáticamente durante las recepciones de mercadería y los despachos de pedidos. Este módulo permite consultar el historial sin modificar los registros de inventario.
+Los movimientos de inventario se generan automáticamente durante las recepciones de mercadería y los despachos de pedidos. Este módulo permite consultar el historial de movimientos físicos sin modificar los registros de inventario.
+
+Los movimientos de auditoría de reservas se administran por separado y permiten registrar las reservas, los despachos asociados y las liberaciones de cantidades pendientes.
+
+### Reservas de inventario
+
+Las reservas de inventario representan las cantidades de stock comprometidas para cada detalle de pedido.
+
+Cada reserva está asociada a un lote/pallet y registra:
+
+- Cantidad reservada.
+- Cantidad despachada.
+- Cantidad liberada.
+- Cantidad pendiente.
+
+La cantidad pendiente se obtiene mediante la diferencia entre la cantidad reservada y las cantidades despachadas y liberadas.
+
+El sistema mantiene un historial de movimientos de reserva mediante los siguientes tipos:
+
+- `Reserva`: stock comprometido para un pedido.
+- `Despacho`: consumo de una reserva durante un despacho.
+- `Liberacion`: liberación de cantidades reservadas que ya no serán utilizadas.
+
+Estos movimientos permiten mantener la trazabilidad de las operaciones sin confundir las reservas con los movimientos físicos de inventario.
 
 Para acceder a endpoints protegidos se debe enviar el token recibido durante el inicio de sesión mediante el encabezado:
 

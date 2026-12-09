@@ -130,6 +130,10 @@ namespace AgroManager.Migrations
                     b.Property<string>("UbicacionAlmacen")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("VersionReservas")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId");
@@ -201,6 +205,39 @@ namespace AgroManager.Migrations
                     b.ToTable("MovimientoInventarios");
                 });
 
+            modelBuilder.Entity("AgroManager.Models.MovimientoReservaInventario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Motivo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ReservaInventarioId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TipoMovimiento")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReservaInventarioId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MovimientosReservaInventario");
+                });
+
             modelBuilder.Entity("AgroManager.Models.Pedido", b =>
                 {
                     b.Property<int>("Id")
@@ -217,6 +254,10 @@ namespace AgroManager.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("MetodoPago")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -332,6 +373,43 @@ namespace AgroManager.Migrations
                     b.ToTable("Proveedores");
                 });
 
+            modelBuilder.Entity("AgroManager.Models.ReservaInventario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("CantidadDespachada")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("CantidadLiberada")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("CantidadReservada")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LotePalletId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PedidoDetalleId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LotePalletId");
+
+                    b.HasIndex("PedidoDetalleId");
+
+                    b.ToTable("ReservasInventario", t =>
+                        {
+                            t.HasCheckConstraint("CK_Reserva_CantidadReservada", "CAST(CantidadReservada AS NUMERIC) > 0");
+
+                            t.HasCheckConstraint("CK_Reserva_CantidadesDentroDelLimite", "CAST(CantidadDespachada AS NUMERIC) + CAST(CantidadLiberada AS NUMERIC) <= CAST(CantidadReservada AS NUMERIC)");
+
+                            t.HasCheckConstraint("CK_Reserva_CantidadesNoNegativas", "CAST(CantidadDespachada AS NUMERIC) >= 0 AND CAST(CantidadLiberada AS NUMERIC) >= 0");
+                        });
+                });
+
             modelBuilder.Entity("AgroManager.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -432,6 +510,25 @@ namespace AgroManager.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("AgroManager.Models.MovimientoReservaInventario", b =>
+                {
+                    b.HasOne("AgroManager.Models.ReservaInventario", "ReservaInventario")
+                        .WithMany("Movimientos")
+                        .HasForeignKey("ReservaInventarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AgroManager.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReservaInventario");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("AgroManager.Models.Pedido", b =>
                 {
                     b.HasOne("AgroManager.Models.Cliente", "Cliente")
@@ -480,6 +577,25 @@ namespace AgroManager.Migrations
                     b.Navigation("Marca");
                 });
 
+            modelBuilder.Entity("AgroManager.Models.ReservaInventario", b =>
+                {
+                    b.HasOne("AgroManager.Models.LotePallet", "LotePallet")
+                        .WithMany("ReservasInventario")
+                        .HasForeignKey("LotePalletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AgroManager.Models.PedidoDetalle", "PedidoDetalle")
+                        .WithMany("ReservasInventario")
+                        .HasForeignKey("PedidoDetalleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LotePallet");
+
+                    b.Navigation("PedidoDetalle");
+                });
+
             modelBuilder.Entity("AgroManager.Models.Category", b =>
                 {
                     b.Navigation("Products");
@@ -493,6 +609,8 @@ namespace AgroManager.Migrations
             modelBuilder.Entity("AgroManager.Models.LotePallet", b =>
                 {
                     b.Navigation("MovimientoInventarios");
+
+                    b.Navigation("ReservasInventario");
                 });
 
             modelBuilder.Entity("AgroManager.Models.Marca", b =>
@@ -508,6 +626,8 @@ namespace AgroManager.Migrations
             modelBuilder.Entity("AgroManager.Models.PedidoDetalle", b =>
                 {
                     b.Navigation("MovimientoInventarios");
+
+                    b.Navigation("ReservasInventario");
                 });
 
             modelBuilder.Entity("AgroManager.Models.Product", b =>
@@ -524,6 +644,11 @@ namespace AgroManager.Migrations
             modelBuilder.Entity("AgroManager.Models.Proveedor", b =>
                 {
                     b.Navigation("EntregasProgramadas");
+                });
+
+            modelBuilder.Entity("AgroManager.Models.ReservaInventario", b =>
+                {
+                    b.Navigation("Movimientos");
                 });
 
             modelBuilder.Entity("AgroManager.Models.User", b =>

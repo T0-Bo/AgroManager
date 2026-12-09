@@ -15,4 +15,6 @@ public class PedidoDetalle
     public  decimal PrecioUnitario{get; set;}
 
     public ICollection<MovimientoInventario> MovimientoInventarios {get; set;} = new List<MovimientoInventario>();
+    public ICollection<ReservaInventario> ReservasInventario { get; set; }
+        = new List<ReservaInventario>();
 }

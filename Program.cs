@@ -85,6 +85,7 @@ builder.Services.AddScoped<MovimientoInventarioService>();
 builder.Services.AddScoped<ProveedorService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddScoped<PedidoReservaService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>

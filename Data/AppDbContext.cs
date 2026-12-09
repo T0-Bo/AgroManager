@@ -22,6 +22,8 @@ public class AppDbContext : DbContext
     public DbSet<EntregaProgramada> EntregasProgramadas { get; set; } = null!;
     public DbSet<Proveedor> Proveedores { get; set; } = null!;
     public DbSet<User> Users { get; set; } = null!;
+    public DbSet<ReservaInventario> ReservasInventario { get; set; } = null!;
+    public DbSet<MovimientoReservaInventario> MovimientosReservaInventario { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -117,7 +119,7 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(mi => mi.EntregaProgramadaId)
             .OnDelete(DeleteBehavior.Restrict);
-        
+
         // User -> MovimientoInventario
         modelBuilder.Entity<MovimientoInventario>()
             .HasOne(mi => mi.User)
@@ -138,12 +140,64 @@ public class AppDbContext : DbContext
             .Property(p => p.IsActive)
             .HasDefaultValue(true);
 
+        // PedidoDetalle -> ReservaInventario
+        modelBuilder.Entity<ReservaInventario>()
+            .HasOne(r => r.PedidoDetalle)
+            .WithMany(pd => pd.ReservasInventario)
+            .HasForeignKey(r => r.PedidoDetalleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // LotePallet -> ReservaInventario
+        modelBuilder.Entity<ReservaInventario>()
+            .HasOne(r => r.LotePallet)
+            .WithMany(l => l.ReservasInventario)
+            .HasForeignKey(r => r.LotePalletId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ReservaInventario -> MovimientoReservaInventario
+        modelBuilder.Entity<MovimientoReservaInventario>()
+            .HasOne(m => m.ReservaInventario)
+            .WithMany(r => r.Movimientos)
+            .HasForeignKey(m => m.ReservaInventarioId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // User -> MovimientoReservaInventario
+        modelBuilder.Entity<MovimientoReservaInventario>()
+            .HasOne(m => m.User)
+            .WithMany()
+            .HasForeignKey(m => m.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ReservaInventario>()
+            .ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Reserva_CantidadReservada",
+                    "CAST(CantidadReservada AS NUMERIC) > 0");
+
+                table.HasCheckConstraint(
+                    "CK_Reserva_CantidadesNoNegativas",
+                    "CAST(CantidadDespachada AS NUMERIC) >= 0 AND CAST(CantidadLiberada AS NUMERIC) >= 0");
+
+                table.HasCheckConstraint(
+                    "CK_Reserva_CantidadesDentroDelLimite",
+                    "CAST(CantidadDespachada AS NUMERIC) + CAST(CantidadLiberada AS NUMERIC) <= CAST(CantidadReservada AS NUMERIC)");
+            });
+
         modelBuilder.Entity<LotePallet>()
         .Property(l => l.CantidadActual)
         .IsConcurrencyToken();
 
+        modelBuilder.Entity<LotePallet>()
+            .Property(l => l.VersionReservas)
+            .IsConcurrencyToken();
+
         modelBuilder.Entity<PedidoDetalle>()
         .Property(pd => pd.Version)
+        .IsConcurrencyToken();
+
+        modelBuilder.Entity<Pedido>()
+        .Property(p => p.Version)
         .IsConcurrencyToken();
     }
 }

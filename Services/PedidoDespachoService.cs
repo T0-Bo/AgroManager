@@ -45,6 +45,99 @@ public class PedidoDespachoService
 
         return detalle.Cantidad - cantidadDespachada;
     }
+
+    private async Task<List<ReservaInventario>> ObtenerReservasParaDespachoAsync(
+        IEnumerable<int> pedidoDetalleIds)
+    {
+        var ids = pedidoDetalleIds.ToList();
+
+        return await _db.ReservasInventario
+            .Where(r =>
+                ids.Contains(r.PedidoDetalleId) &&
+                r.CantidadReservada >
+                    r.CantidadDespachada + r.CantidadLiberada)
+            .Include(r => r.LotePallet)
+            .OrderBy(r => r.LotePallet.FechaVencimiento == null)
+            .ThenBy(r => r.LotePallet.FechaVencimiento)
+            .ThenBy(r => r.LotePallet.FechaIngreso)
+            .ThenBy(r => r.LotePallet.Id)
+            .ToListAsync();
+    }
+
+    private static List<(ReservaInventario Reserva, decimal Cantidad)>
+        DistribuirCantidadEntreReservas(
+            List<ReservaInventario> reservas,
+            int pedidoDetalleId,
+            decimal cantidadSolicitada)
+    {
+        var distribucion = new List<(ReservaInventario Reserva, decimal Cantidad)>();
+
+        decimal cantidadRestante = cantidadSolicitada;
+
+        foreach (var reserva in reservas.Where(
+            r => r.PedidoDetalleId == pedidoDetalleId))
+        {
+            if (cantidadRestante <= 0)
+                break;
+
+            decimal cantidadAConsumir = Math.Min(
+                reserva.CantidadPendiente,
+                cantidadRestante
+            );
+
+            if (cantidadAConsumir <= 0)
+                continue;
+
+            distribucion.Add((reserva, cantidadAConsumir));
+
+            cantidadRestante -= cantidadAConsumir;
+        }
+
+        return distribucion;
+    }
+    private void AplicarDistribucionReservas(
+        PedidoDetalle detalle,
+        List<(ReservaInventario Reserva, decimal Cantidad)> distribucion,
+        int userId)
+    {
+        foreach (var (reserva, cantidad) in distribucion)
+        {
+            // Actualizamos la cantidad pendiente de la reserva.
+            reserva.CantidadDespachada += cantidad;
+
+            // Descontamos el stock físico del pallet.
+            reserva.LotePallet.CantidadActual -= cantidad;
+
+            // Indicamos que cambió el estado de las reservas del pallet.
+            reserva.LotePallet.VersionReservas++;
+
+            // Registramos el movimiento de auditoría de la reserva.
+            var movimientoReserva = new MovimientoReservaInventario
+            {
+                ReservaInventario = reserva,
+                TipoMovimiento = TipoMovimientoReserva.Despacho,
+                Cantidad = cantidad,
+                Fecha = DateTime.UtcNow,
+                UserId = userId,
+                Motivo = "Consumo de reserva por despacho"
+            };
+
+            _db.MovimientosReservaInventario.Add(movimientoReserva);
+
+            // Registramos también la salida física por venta.
+            var movimientoInventario = CrearMovimientoVenta(
+                detalle,
+                reserva.LotePallet,
+                cantidad,
+                userId
+            );
+
+            _db.MovimientoInventarios.Add(movimientoInventario);
+        }
+
+        // Actualizamos la versión del detalle por concurrencia.
+        detalle.Version++;
+    }
     private static bool TieneDetallesRepetidos(
         IEnumerable<DetalleDespachoRequest> detalles)
     {
@@ -71,43 +164,7 @@ public class PedidoDespachoService
 
         return cantidadSolicitada <= cantidadPendiente;
     }
-    private async Task<List<LotePallet>> ObtenerPalletsDisponiblesAsync(int productoId)
-    {
-        return await _db.LotePallets
-            .Where(l =>
-                l.ProductId == productoId &&
-                l.CantidadActual > 0)
-            .OrderBy(l => l.FechaVencimiento == null)
-            .ThenBy(l => l.FechaVencimiento)
-            .ThenBy(l => l.FechaIngreso)
-            .ThenBy(l => l.Id)
-            .ToListAsync();
-    }
-    private static List<(LotePallet Pallet, decimal Cantidad)> DistribuirCantidadEntrePallets(
-        List<LotePallet> pallets,
-        decimal cantidadSolicitada)
-    {
-        var distribucion = new List<(LotePallet Pallet, decimal Cantidad)>();
 
-        decimal cantidadRestante = cantidadSolicitada;
-
-        foreach (var pallet in pallets)
-        {
-            if (cantidadRestante <= 0)
-                break;
-
-            decimal cantidadADescontar = Math.Min(
-                pallet.CantidadActual,
-                cantidadRestante
-            );
-
-            distribucion.Add((pallet, cantidadADescontar));
-
-            cantidadRestante -= cantidadADescontar;
-        }
-
-        return distribucion;
-    }
     private static MovimientoInventario CrearMovimientoVenta(
         PedidoDetalle detalle,
         LotePallet pallet,
@@ -126,27 +183,6 @@ public class PedidoDespachoService
             LotePallet = pallet
         };
     }
-    private void AplicarDistribucion(
-        PedidoDetalle detalle,
-        List<(LotePallet Pallet, decimal Cantidad)> distribucion,
-        int userId)
-    {
-        foreach (var (pallet, cantidad) in distribucion)
-        {
-            pallet.CantidadActual -= cantidad;
-
-            var movimiento = CrearMovimientoVenta(
-                detalle,
-                pallet,
-                cantidad,
-                userId
-            );
-
-            _db.MovimientoInventarios.Add(movimiento);
-        }
-
-        detalle.Version++;
-    }
 
     private static string? ValidarCantidad(
         PedidoDetalle detalle,
@@ -157,19 +193,12 @@ public class PedidoDespachoService
             detalle.Product.Unit
         );
     }
-    private static decimal CalcularStockDisponible(
-        List<LotePallet> pallets)
-    {
-        return pallets.Sum(p => p.CantidadActual);
-    }
-
     private static bool TieneCantidadesPendientes(Pedido pedido)
     {
         return pedido.PedidoDetalles.Any(detalle =>
             ObtenerCantidadPendiente(detalle) > 0
         );
     }
-
     public async Task<RegistrarDespachoResult> RegistrarDespachoAsync(
         int pedidoId,
         RegistrarDespachoRequest request,
@@ -248,10 +277,14 @@ public class PedidoDespachoService
         }
 
 
-        // 6. Obtener pallets y preparar las distribuciones.
+        // 6. Obtener reservas pendientes y preparar las distribuciones.
+        var reservas = await ObtenerReservasParaDespachoAsync(
+            request.Detalles.Select(d => d.PedidoDetalleId)
+        );
+
         var distribuciones = new List<(
             PedidoDetalle Detalle,
-            List<(LotePallet Pallet, decimal Cantidad)> Pallets
+            List<(ReservaInventario Reserva, decimal Cantidad)> Reservas
         )>();
 
         foreach (var detalleRequest in request.Detalles)
@@ -259,45 +292,46 @@ public class PedidoDespachoService
             PedidoDetalle detalle = pedido.PedidoDetalles
                 .First(pd => pd.Id == detalleRequest.PedidoDetalleId);
 
-            List<LotePallet> pallets = await ObtenerPalletsDisponiblesAsync(
-                detalle.ProductId
-            );
+            decimal cantidadReservadaPendiente = reservas
+                .Where(r => r.PedidoDetalleId == detalle.Id)
+                .Sum(r => r.CantidadPendiente);
 
-            decimal stockDisponible = CalcularStockDisponible(pallets);
-
-            if (detalleRequest.Cantidad > stockDisponible)
+            if (detalleRequest.Cantidad > cantidadReservadaPendiente)
             {
                 return RegistrarDespachoResult.Fail(
-                    $"Stock insuficiente para el producto {detalle.Product.Name}. " +
-                    $"Disponible: {stockDisponible}. Solicitado: {detalleRequest.Cantidad}.",
+                    $"No hay suficiente cantidad reservada para despachar el detalle {detalle.Id}. " +
+                    $"Reservado pendiente: {cantidadReservadaPendiente}. " +
+                    $"Solicitado: {detalleRequest.Cantidad}.",
                     ServiceErrorType.Conflict
                 );
             }
 
-            var distribucion = DistribuirCantidadEntrePallets(
-                pallets,
+            var distribucion = DistribuirCantidadEntreReservas(
+                reservas,
+                detalle.Id,
                 detalleRequest.Cantidad
             );
 
             distribuciones.Add((detalle, distribucion));
         }
 
-
-        // 7. Aplicar las distribuciones.
-        foreach (var (detalle, pallets) in distribuciones)
+        // 7. Aplicar las distribuciones sobre las reservas.
+        foreach (var (detalle, reservasDetalle) in distribuciones)
         {
-            AplicarDistribucion(
+            AplicarDistribucionReservas(
                 detalle,
-                pallets,
+                reservasDetalle,
                 userId
             );
         }
-        // 8. Actualizar el estado del pedido.
-        pedido.Estado = TieneCantidadesPendientes(pedido)
-            ? EstadoPedido.ParcialmenteEnviado
-            : EstadoPedido.Enviado;
+            // 8. Actualizar el estado del pedido.
+            pedido.Estado = TieneCantidadesPendientes(pedido)
+                ? EstadoPedido.ParcialmenteEnviado
+                : EstadoPedido.Enviado;
 
-        // 9. Guardar todos los cambios.
+            pedido.Version++;
+
+            // 9. Guardar todos los cambios.
             await _db.SaveChangesAsync();
 
             await transaction.CommitAsync();
