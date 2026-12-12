@@ -42,6 +42,12 @@ El sistema está pensado para funcionar con una API centralizada, a la que podr�
 - [x] Liberación automática de reservas pendientes al cancelar pedidos.
 - [x] Conservación de las cantidades ya despachadas al cancelar pedidos.
 - [x] Registro de movimientos de auditoría para reservas, despachos y liberaciones.
+- [x] Consulta de reservas de inventario.
+- [x] Filtrado de reservas por pedido, detalle, producto y lote/pallet.
+- [x] Paginación y consulta individual de reservas.
+- [x] Consulta del historial de movimientos de auditoría de reservas.
+- [x] Filtrado de movimientos de reserva por reserva, usuario, tipo y rango de fechas.
+- [x] Paginación y consulta individual de movimientos de auditoría de reservas.
 - [x] Control de concurrencia optimista en pedidos, detalles y lotes/pallets.
 - [x] Uso de transacciones para garantizar la consistencia de las operaciones de reserva, despacho y cancelación.
 - [x] Descuento automático del stock mediante los lotes disponibles.
@@ -342,6 +348,59 @@ El sistema mantiene un historial de movimientos de reserva mediante los siguient
 - `Liberacion`: liberación de cantidades reservadas que ya no serán utilizadas.
 
 Estos movimientos permiten mantener la trazabilidad de las operaciones sin confundir las reservas con los movimientos físicos de inventario.
+
+### Endpoints de reservas de inventario
+
+Todos los endpoints requieren autenticación mediante JWT.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/ReservasInventario` | Listar reservas de inventario |
+| GET | `/api/ReservasInventario/{id}` | Consultar reserva por ID |
+
+El listado permite aplicar filtros opcionales mediante parámetros de consulta:
+
+| Parámetro | Descripción |
+|---|---|
+| `pedidoId` | Filtrar por ID de pedido |
+| `pedidoDetalleId` | Filtrar por ID del detalle del pedido |
+| `productoId` | Filtrar por ID de producto |
+| `lotePalletId` | Filtrar por ID de lote/pallet |
+| `pagina` | Número de página solicitada |
+| `tamanioPagina` | Cantidad de registros por página |
+
+Los filtros pueden combinarse en una misma consulta.
+
+La respuesta incluye los datos de la reserva, el pedido, el producto, el lote/pallet y las cantidades reservadas, despachadas, liberadas y pendientes.
+
+El tamaño de página predeterminado es de 10 registros y se limita a un máximo de 100.
+
+### Endpoints de movimientos de auditoría de reservas
+
+Todos los endpoints requieren autenticación mediante JWT.
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/api/MovimientosReservaInventario` | Listar movimientos de auditoría de reservas |
+| GET | `/api/MovimientosReservaInventario/{id}` | Consultar movimiento de auditoría por ID |
+
+El listado permite aplicar filtros opcionales mediante parámetros de consulta:
+
+| Parámetro | Descripción |
+|---|---|
+| `reservaInventarioId` | Filtrar por ID de reserva |
+| `userId` | Filtrar por ID de usuario responsable |
+| `tipoMovimiento` | Filtrar por tipo de movimiento |
+| `fechaDesde` | Establecer la fecha inicial del período |
+| `fechaHasta` | Establecer la fecha final del período |
+| `pagina` | Número de página solicitada |
+| `tamanioPagina` | Cantidad de registros por página |
+
+Los filtros pueden combinarse en una misma consulta. `fechaHasta` incluye el día completo indicado, independientemente de la hora de sus movimientos.
+
+La respuesta incluye información del movimiento, la reserva asociada, el pedido, el producto, el lote/pallet y el usuario responsable.
+
+Los movimientos se ordenan por fecha descendente y, en caso de coincidencia, por ID descendente. El tamaño de página predeterminado es de 10 registros y se limita a un máximo de 100.
 
 Para acceder a endpoints protegidos se debe enviar el token recibido durante el inicio de sesión mediante el encabezado:
 

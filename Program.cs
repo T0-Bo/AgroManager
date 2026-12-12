@@ -84,6 +84,8 @@ builder.Services.AddScoped<PedidoDespachoService>();
 builder.Services.AddScoped<MovimientoInventarioService>();
 builder.Services.AddScoped<ProveedorService>();
 builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<ReservaInventarioService>();
+builder.Services.AddScoped<MovimientoReservaInventarioService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddScoped<PedidoReservaService>();
 
