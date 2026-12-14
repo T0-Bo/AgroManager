@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AgroManager.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/Autenticacion")]
 public class AuthController : ControllerBase
 {
     private readonly UserService _userService;
@@ -23,7 +23,7 @@ public class AuthController : ControllerBase
     }
 
     
-    [HttpPost("initialize")]
+    [HttpPost("inicializar")]
     public async Task<IActionResult> Initialize(
         [FromBody] RegisterUserDto dto)
     {
@@ -65,7 +65,7 @@ public class AuthController : ControllerBase
         });
     }
 
-    [HttpPost("login")]
+    [HttpPost("iniciar-sesion")]
     public async Task<IActionResult> Login(
         [FromBody] LoginDto dto)
     {

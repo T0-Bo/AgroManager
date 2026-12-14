@@ -9,7 +9,7 @@ using AgroManager.Enums;
 namespace AgroManager.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/Productos")]
 [Authorize]
 public class ProductsController(ProductService productService) : ControllerBase
 {

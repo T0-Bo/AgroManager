@@ -143,8 +143,8 @@ Los parámetros no sensibles del JWT se configuran en `appsettings.json`, incluy
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| POST | `/api/auth/initialize` | Inicializa el primer administrador |
-| POST | `/api/auth/login` | Inicia sesión y genera un JWT |
+| POST | `/api/Autenticacion/inicializar` | Inicializa el primer administrador |
+| POST | `/api/Autenticacion/iniciar-sesion` | Inicia sesión y genera un JWT |
 
 La inicialización requiere enviar el secreto configurado en el encabezado `X-Admin-Setup`. Solo puede realizarse cuando todavía no existen usuarios registrados.
 
@@ -154,10 +154,10 @@ Todos estos endpoints requieren autenticación y el rol `Admin`.
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| POST | `/api/users` | Crear empleado |
-| GET | `/api/users` | Listar usuarios |
-| GET | `/api/users/{id}` | Consultar usuario |
-| PATCH | `/api/users/{id}/deactivate` | Desactivar empleado |
+| POST | `/api/Usuarios` | Crear empleado |
+| GET | `/api/Usuarios` | Listar usuarios |
+| GET | `/api/Usuarios/{id}` | Consultar usuario |
+| PATCH | `/api/Usuarios/{id}/desactivar` | Desactivar empleado |
 
 ### Endpoints de productos
 
@@ -165,12 +165,12 @@ Todos los endpoints requieren autenticación mediante JWT. Las operaciones de ac
 
 | Método | Endpoint | Descripción | Permiso |
 |---|---|---|---|
-| POST | `/api/products` | Crear producto | Autenticado |
-| GET | `/api/products` | Listar productos activos | Autenticado |
-| GET | `/api/products/{id}` | Consultar producto por ID | Autenticado |
-| PUT | `/api/products/{id}` | Actualizar producto | Autenticado |
-| PATCH | `/api/products/{id}/activar` | Activar producto | Admin |
-| PATCH | `/api/products/{id}/desactivar` | Desactivar producto | Admin |
+| POST | `/api/Productos` | Crear producto | Autenticado |
+| GET | `/api/Productos` | Listar productos activos | Autenticado |
+| GET | `/api/Productos/{id}` | Consultar producto por ID | Autenticado |
+| PUT | `/api/Productos/{id}` | Actualizar producto | Autenticado |
+| PATCH | `/api/Productos/{id}/activar` | Activar producto | Admin |
+| PATCH | `/api/Productos/{id}/desactivar` | Desactivar producto | Admin |
 
 Los productos utilizan una desactivación lógica mediante la propiedad `IsActive`, conservando sus registros y relaciones históricas.
 

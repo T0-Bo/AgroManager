@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace AgroManager.Controllers;
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/Categorias")]
 [Authorize]
 public class CategoriesController(AppDbContext db) : ControllerBase
 {

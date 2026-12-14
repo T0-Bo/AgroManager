@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AgroManager.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/Usuarios")]
 [Authorize(Roles = "Admin")]
 public class UsersController : ControllerBase
 {
@@ -78,7 +78,7 @@ public class UsersController : ControllerBase
         });
     }
 
-    [HttpPatch("{id}/deactivate")]
+    [HttpPatch("{id}/desactivar")]
     public async Task<IActionResult> DeactivateEmployee(int id)
     {
         bool deactivated =
