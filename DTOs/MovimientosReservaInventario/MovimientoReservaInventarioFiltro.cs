@@ -6,6 +6,7 @@ namespace AgroManager.DTOs.MovimientosReservaInventario;
 public class MovimientoReservaInventarioFiltro
 {
     public int? ReservaInventarioId { get; set; }
+    public int? PedidoId { get; set; }
     public int? UserId { get; set; }
 
     public TipoMovimientoReserva? TipoMovimiento { get; set; }

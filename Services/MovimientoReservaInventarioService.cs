@@ -47,6 +47,11 @@ public class MovimientoReservaInventarioService
             query = query.Where(m =>
                 m.ReservaInventarioId == filtro.ReservaInventarioId.Value);
         }
+        if (filtro.PedidoId.HasValue)
+        {
+            query = query.Where(m =>
+                m.ReservaInventario.PedidoDetalle.PedidoId == filtro.PedidoId.Value);
+        }
 
         if (filtro.UserId.HasValue)
         {
